@@ -630,8 +630,30 @@ nav[aria-label="Pagination Navigation"] p.small { color: var(--mso-muted); }
 .auth-panel { display: none; }
 .auth-panel.active { display: block; animation: fade .25s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.auth-page { padding: 3rem 0 4rem; }
-.auth-card { max-width: 980px; margin: 0 auto; overflow: hidden; }
+.auth-page { padding: 2rem 0 4rem; }
+.auth-card { max-width: 980px; margin: 0 auto; overflow: clip; --auth-bg: var(--mso-surface); }
+
+/* Modal layout: Bootstrap's scrollable dialog clips .modal-content (overflow: hidden), so the form
+   column must be the scroll container or the bottom of the form (the submit button) can't be reached. */
+.auth-modal .modal-content { --auth-bg: var(--mso-paper); background: var(--auth-bg); }
+.auth-modal-row { flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; }
+.auth-modal-aside { overflow: hidden; }
+.auth-modal-main { overflow-y: auto; overscroll-behavior: contain; max-height: 100%; scroll-padding-bottom: 6rem; }
+.auth-modal-close {
+    position: absolute; top: .85rem; right: .85rem; z-index: 5;
+    padding: .55rem; border-radius: 50%; background-color: var(--auth-bg); opacity: .7;
+}
+.auth-modal-close:hover, .auth-modal-close:focus-visible { opacity: 1; }
+
+/* The submit button stays pinned to the bottom of the visible area while the form scrolls,
+   so "Create account" / "Sign in" is always on screen. It sits in normal flow once the end is reached. */
+.auth-submit {
+    position: sticky; bottom: 0; z-index: 3;
+    margin: 0 -1rem; padding: 1.25rem 1rem .9rem;
+    background: linear-gradient(to bottom, transparent, var(--auth-bg) 1.1rem);
+}
+.auth-submit .btn { box-shadow: 0 6px 18px rgba(117, 67, 46, .22); }
+html:has(.auth-page) { scroll-padding-bottom: 6rem; }
 .form-alert { border-radius: var(--mso-radius-sm); font-size: .88rem; padding: .7rem .9rem; }
 .password-meter { height: 5px; border-radius: 999px; background: var(--mso-cream); overflow: hidden; margin-top: .45rem; }
 .password-meter span { display: block; height: 100%; width: 0; transition: width .25s, background .25s; }

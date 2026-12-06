@@ -314,7 +314,8 @@
                 if (alert) { alert.hidden = false; alert.textContent = messages[0]; }
             }
         });
-        firstField?.focus();
+        if (firstField) firstField.focus();
+        else $('[data-form-alert]', form)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     document.addEventListener('submit', async e => {

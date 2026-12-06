@@ -72,7 +72,9 @@
                 </div>
             </div>
         </div>
-        <button type="submit" class="btn btn-brand btn-lg w-100" data-loading-text="Creating your account…">Create account</button>
+        <div class="auth-submit">
+            <button type="submit" class="btn btn-brand btn-lg w-100" data-loading-text="Creating your account…"><i class="bi bi-person-plus me-2"></i>Create account</button>
+        </div>
         <p class="text-center small text-muted mt-3 mb-0">Already have an account? <a href="{{ route('login') }}" data-auth-switch="login" class="fw-semibold">Sign in</a></p>
     </form>
 </div>
@@ -104,7 +106,9 @@
             <input class="form-check-input" type="checkbox" value="1" id="{{ $prefix }}-remember" name="remember">
             <label class="form-check-label small" for="{{ $prefix }}-remember">Remember me on this device</label>
         </div>
-        <button type="submit" class="btn btn-brand btn-lg w-100" data-loading-text="Signing in…">Sign in</button>
+        <div class="auth-submit">
+            <button type="submit" class="btn btn-brand btn-lg w-100" data-loading-text="Signing in…">Sign in</button>
+        </div>
         <p class="text-center small text-muted mt-3 mb-0">New to MS-O-Books? <a href="{{ route('register') }}" data-auth-switch="register" class="fw-semibold">Create an account</a></p>
     </form>
 </div>
