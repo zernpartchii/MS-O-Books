@@ -3,297 +3,151 @@
 namespace App\Http\Controllers;
 
 use App\Models\Book;
+use App\Support\Customer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
+/**
+ * "Sell a book": customers list their own books (brand new or pre-loved) and
+ * admins can manage every listing. Every route here sits behind isLoggedIn.
+ */
 class BookController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-
-    public function index()
+    public function myBooks(Request $request)
     {
-        Session::put('task_url', request()->fullUrl());
-        $allBooks = DB::select("CALL `allBooks`()");
-        return view('homepage/books', ['books' => $allBooks]);
-    }
+        $books = Book::query()
+            ->withStoreStats()
+            ->when(! Customer::isAdmin() || ! $request->boolean('all'), fn ($q) => $q->where('users_id', Customer::id()))
+            ->latest('id')
+            ->paginate(10)->withQueryString();
 
-    public function brandNewBooks()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $brandNewBook = DB::select("CALL `brandNewBook`()");
-        return view('homepage/brandNew', ['brandNewBooks' => $brandNewBook]);
+        return view('account.listings', ['books' => $books, 'showingAll' => Customer::isAdmin() && $request->boolean('all')]);
     }
 
-    public function secondHandBooks()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $secondHandBook = DB::select("CALL `secondHandBook`()");
-        return view('homepage/secondHand', ['secondHandBooks' => $secondHandBook]);
-    }
-
-    public function publishers()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $publisher = DB::select("CALL `publisher`()");
-        return view('homepage/publisher', ['publishers' => $publisher]);
-    }
-
-    public function orders()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $orders = DB::select("SELECT * FROM orders");
-        return view('homepage/orders', compact('orders'));
-    }
-    public function myOrders()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $users_id = Session::get('loginId');
-        $myOrders = DB::select('SELECT * FROM orders WHERE users_id = ?', [$users_id]);
-        return view('homepage/myOrders', compact('myOrders'));
-    }
-
-    public function about()
-    {
-        Session::put('task_url', request()->fullUrl());
-        return view('homepage/about');
-    }
-    public function contact()
-    {
-        Session::put('task_url', request()->fullUrl());
-        return view('homepage/contact');
-    }
     public function addbook()
     {
-        Session::put('task_url', request()->fullUrl());
-        return view('homepage/addbook');
+        return view('account.listing-form', ['book' => new Book(['bookType' => 'BN', 'stock' => 1, 'language' => 'English', 'format' => 'Paperback'])]);
     }
 
-    public function myBooks()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $users_id = Session::get('loginId');
-        $myBooks = DB::select('SELECT * FROM `books` WHERE users_id = ?', [$users_id]);
-        return view('homepage/myBooks', compact('myBooks'));
-    }
-
-    public function latestBooks()
-    {
-        Session::put('task_url', request()->fullUrl());
-        $publisher = DB::select("CALL `latestBooks`()");
-        $bookSale = DB::select("CALL `bookSale`()");
-        return view('homepage/home', [
-            'latestBooks' => $publisher,
-            'bookSales' => $bookSale
-        ]);
-    }
-
-    public function bookDetail($id)
-    {
-        Session::put('task_url', request()->fullUrl());
-        $bookDetail = DB::select("CALL `bookDetail`($id)");
-        return view('homepage/bookDetails', ['bookDetails' => $bookDetail]);
-    }
-
-    public function bookPub($publisher)
-    {
-        Session::put('task_url', request()->fullUrl());
-        $pub = Str::replaceArray("'", [
-            "\'", "\'", "\'", "\'", "\'",
-            "\'", "\'", "\'", "\'", "\'",
-            "\'", "\'", "\'", "\'", "\'",
-            "\'", "\'", "\'", "\'", "\'",
-        ], $publisher);
-
-        $bookPubs = DB::select("SELECT * FROM books WHERE publisher = '$pub' ");
-        return view('homepage/bookPub', ['bookPubs' => $bookPubs]);
-    }
-
-    public function search(Request $request)
-    {
-
-        $search = $request->input('search');
-        $request->session()->put('searchBook', $search);
-
-        $searchProduct = Str::replaceArray("'", [
-            "\'", "\'", "\'", "\'", "\'",
-            "\'", "\'", "\'", "\'", "\'",
-            "\'", "\'", "\'", "\'", "\'",
-            "\'", "\'", "\'", "\'", "\'",
-        ], $search);
-
-        if ($searchProduct != "") {
-
-            $url = Session::get('task_url');
-            $url1 = Str::contains($url, 'cart');
-            $url2 = Str::contains($url, 'books');
-            $url3 = Str::contains($url, 'brandNew');
-            $url4 = Str::contains($url, 'secondHand');
-
-            $users_id = Session::get('loginId');
-            $totalOrder = DB::select("CALL `totalOrder`($users_id)");
-
-            $product = DB::select("SELECT * FROM `cart` c JOIN books b ON c.book_id=b.id 
-            WHERE b.title LIKE '%$searchProduct%' AND c.users_id = $users_id");
-
-            $allbooks = DB::select("SELECT * FROM `books` 
-            WHERE title LIKE '%$searchProduct%' OR publisher LIKE '%$searchProduct%'");
-
-            $productBN = DB::select("SELECT * FROM `books` 
-            WHERE (title LIKE '%$searchProduct%' OR publisher LIKE '%$searchProduct%') AND bookType = 'BN'");
-
-            $productSH = DB::select("SELECT * FROM `books` 
-            WHERE (title LIKE '%$searchProduct%' OR publisher LIKE '%$searchProduct%') AND bookType = 'SH'");
-
-            if ($product || $allbooks || $productBN || $productSH) {
-                if ($url1) {
-                    return view('homepage/cart', ['carts' => $product, 'totalOrders' => $totalOrder]);
-                } else if ($url2) {
-                    return view('homepage/books', ['books' => $allbooks]);
-                } else if ($url3) {
-                    return view('homepage/brandNew', ['brandNewBooks' => $productBN]);
-                } else if ($url4) {
-                    return view('homepage/secondHand', ['secondHandBooks' => $productSH]);
-                } else {
-                    Session::put('task_url', request()->fullUrl());
-
-                    $bookPubs = DB::select("SELECT * FROM books 
-                    WHERE title LIKE '%$searchProduct%' OR publisher LIKE '%$searchProduct%'");
-
-                    return view('homepage/bookPub', ['bookPubs' => $bookPubs]);
-                }
-            }
-
-            return redirect('/homepage/books')->with('fail', 'No products matched your search');
-        }
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        $this->validate($request, [
-            'isbn' => 'required',
-            'title' => 'required',
-            'author' => 'required',
-            'image' => 'required',
-            'description' => 'required',
-            'price' => 'required',
-            'publisher' => 'required'
-        ]);
+        $data = $this->validated($request, true);
 
-        $books = new Book;
-        $books->isbn = $request->input('isbn');
-        $books->title = $request->input('title');
-        $books->author = $request->input('author');
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $extention = $file->getClientOriginalName();
-            $filename = time() . '.' . $extention;
-            $file->move('uploads/', $filename);
-            $books->image = $filename;
-        }
-        $books->description = $request->input('description');
-        $books->bookType = $request->input('bookType');
-        $books->price = $request->input('price');
-        $books->publisher = $request->input('publisher');
-        $books->users_id = $request->input('users_id');
-        $books->save();
+        $book = new Book($data);
+        $book->users_id = Customer::id();
+        $book->image = $this->upload($request->file('image'));
+        $book->gallery = $this->uploadGallery($request) ?: null;
+        $book->save();
 
-
-        Session::put('task_url', request()->fullUrl());
-
-        return redirect('/homepage/myBooks')->with('success', 'New Book Added!');
-    }
-
-    public function deleteMybook($id)
-    {
-        DB::select('DELETE FROM `books` WHERE id = ?', [$id]);
-        return redirect('/homepage/myBooks')->with('success', 'Book Deleted Successfully!');
+        return redirect()->route('homepage/myBooks')->with('success', "“{$book->title}” is now listed in the store.");
     }
 
     public function editbook($id)
     {
-        $editBooks = DB::select('SELECT * FROM `books` WHERE id = ?', [$id]);
-        return view('homepage/editbook', compact('editBooks'));
+        return view('account.listing-form', ['book' => $this->ownedBook($id)]);
     }
 
     public function updateBook(Request $request)
     {
-        $this->validate($request, [
-            'isbn' => 'required',
-            'title' => 'required',
-            'author' => 'required',
-            'image' => 'required',
-            'description' => 'required',
-            'price' => 'required',
-            'publisher' => 'required'
+        $book = $this->ownedBook($request->input('book_id'));
+        $data = $this->validated($request, false);
+
+        $book->fill($data);
+        if ($request->hasFile('image')) {
+            $book->image = $this->upload($request->file('image'));
+        }
+
+        $gallery = collect($book->gallery ?? [])->reject(fn ($file) => in_array($file, (array) $request->input('remove_gallery', []), true));
+        $book->gallery = $gallery->merge($this->uploadGallery($request))->values()->all() ?: null;
+        $book->save();
+
+        return redirect()->route('homepage/myBooks')->with('success', 'Listing updated.');
+    }
+
+    public function deleteMybook($id)
+    {
+        $book = $this->ownedBook($id);
+        $book->delete();
+
+        return redirect()->route('homepage/myBooks')->with('success', "“{$book->title}” was removed from the store.");
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    /** Sellers may only touch their own listings; admins may touch any. */
+    private function ownedBook($id): Book
+    {
+        $book = Book::findOrFail($id);
+
+        if (! Customer::isAdmin() && (int) $book->users_id !== Customer::id()) {
+            abort(403, 'You can only manage your own listings.');
+        }
+
+        return $book;
+    }
+
+    private function validated(Request $request, bool $creating): array
+    {
+        $data = $request->validate([
+            'isbn' => ['required', 'string', 'max:20', 'regex:/^[0-9Xx\-\s]{10,20}$/'],
+            'title' => ['required', 'string', 'max:255'],
+            'author' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:80'],
+            'publisher' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'min:20'],
+            'image' => [$creating ? 'required' : 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'gallery' => ['nullable', 'array', 'max:6'],
+            'gallery.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'bookType' => ['required', Rule::in([Book::TYPE_BRAND_NEW, Book::TYPE_SECOND_HAND])],
+            'book_condition' => ['nullable', Rule::in(['Like New', 'Good', 'Used'])],
+            'condition_notes' => ['nullable', 'string', 'max:1000'],
+            'price' => ['required', 'numeric', 'min:1', 'max:999999'],
+            'original_price' => ['nullable', 'numeric', 'gt:price', 'max:999999'],
+            'stock' => ['required', 'integer', 'min:0', 'max:9999'],
+            'pages' => ['nullable', 'integer', 'min:1', 'max:20000'],
+            'language' => ['required', 'string', 'max:60'],
+            'format' => ['required', Rule::in(Book::FORMATS)],
+            'edition' => ['nullable', 'string', 'max:60'],
+            'published_year' => ['nullable', 'integer', 'min:1450', 'max:' . (date('Y') + 1)],
+            'table_of_contents' => ['nullable', 'string', 'max:5000'],
+            'is_featured' => ['nullable', 'boolean'],
+        ], [
+            'isbn.regex' => 'Enter a valid ISBN (10 or 13 digits, hyphens allowed).',
+            'original_price.gt' => 'The original price must be higher than the selling price.',
         ]);
 
-        $books = Book::find($request->input('book_id'));
-        $books->isbn = $request->input('isbn');
-        $books->title = $request->input('title');
-        $books->author = $request->input('author');
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $extention = $file->getClientOriginalName();
-            $filename = time() . '.' . $extention;
-            $file->move('uploads/', $filename);
-            $books->image = $filename;
+        unset($data['image'], $data['gallery']);
+
+        // Brand-new books have no wear grade.
+        if ($data['bookType'] === Book::TYPE_BRAND_NEW) {
+            $data['book_condition'] = null;
+        } else {
+            $data['book_condition'] ??= 'Used';
         }
-        $books->description = $request->input('description');
-        $books->bookType = $request->input('bookType');
-        $books->price = $request->input('price');
-        $books->publisher = $request->input('publisher');
-        $books->users_id = $request->input('users_id');
-        $books->save();
 
-        Session::put('task_url', request()->fullUrl());
+        // Only admins can feature books on the homepage.
+        if (Customer::isAdmin()) {
+            $data['is_featured'] = $request->boolean('is_featured');
+        } else {
+            unset($data['is_featured']);
+        }
 
-        return redirect('/homepage/myBooks')->with('success', 'Book Updated Successfully!');
+        return $data;
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Book $book)
+    private function upload(UploadedFile $file): string
     {
-        //
+        $name = time() . '.' . Str::random(6) . '.' . strtolower($file->getClientOriginalExtension() ?: $file->extension());
+        $file->move(public_path('uploads'), $name);
+
+        return $name;
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Book $book)
+    /** @return string[] */
+    private function uploadGallery(Request $request): array
     {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Book $book)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Book $book)
-    {
-        //
+        return array_map(fn (UploadedFile $file) => $this->upload($file), $request->file('gallery', []));
     }
 }

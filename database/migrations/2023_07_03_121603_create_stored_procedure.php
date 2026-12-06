@@ -7,6 +7,11 @@ class CreateStoredProcedure extends Migration
 {
     public function up(): void
     {
+        // Stored procedures are MySQL/MariaDB only (the test suite runs on SQLite).
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'])) {
+            return;
+        }
+
         DB::unprepared('
             CREATE PROCEDURE `allBooks`()
             BEGIN
@@ -80,6 +85,10 @@ class CreateStoredProcedure extends Migration
 
     public function down(): void
     {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'])) {
+            return;
+        }
+
         DB::unprepared('DROP PROCEDURE IF EXISTS `allBooks`');
         DB::unprepared('DROP PROCEDURE IF EXISTS `bookDetail`');
         DB::unprepared('DROP PROCEDURE IF EXISTS `bookSale`');
