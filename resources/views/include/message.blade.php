@@ -1,0 +1,39 @@
+@if(Session::has('success'))
+<script>
+    Swal.fire(
+        "{{Session::get('success')}}",
+        '',
+        'success'
+    )
+</script>
+@endif
+
+@if(Session::has('fail'))
+<script>
+    Swal.fire(
+        "{{Session::get('fail')}}",
+        '',
+        'error'
+    )
+</script>
+@endif
+
+@if(Session::has('info'))
+<script>
+    Swal.fire(
+        "{{Session::get('info')}}",
+        '',
+        'info'
+    )
+</script>
+@endif
+
+@if(Session::has('warning'))
+<script>
+    Swal.fire(
+        "{{Session::get('warning')}}",
+        '',
+        'warning'
+    )
+</script>
+@endif
